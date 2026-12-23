@@ -47,7 +47,7 @@
   },
   "freeze": { "allowed": ["openspec/**"] },
   "close": {
-    "agent": "kittmux-planner", "mode": "archive", "exceptLanes": ["fix"],
+    "agent": "kittmux-planner", "mode": "archive", "exceptLanes": ["fix"], "evidence": ["kittmux-planner"],
     "check": { "exists": ["openspec/changes/archive/*-{changeId}"], "absent": ["openspec/changes/{changeId}"] }
   }
 }

@@ -73,6 +73,9 @@ test('change: a KO of the proposal, a KO of a task, and closed with a clean audi
   assert.equal(f.refused('close').missing.length, 2, 'not in the archive yet, and still in changes/');
   f.archive();
   f.commit('docs(openspec): archive');
+  f.leave('kittmux-planner', { status: 'fail' });
+  assert.match(f.refused('close').missing.join('\n'), /kittmux-planner/);
+  f.leave('kittmux-planner');
   f.ok('close');
   assert.deepEqual(f.govern('audit').issues, []);
 });

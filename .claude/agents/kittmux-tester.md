@@ -21,8 +21,8 @@ any of what it says to stop and ask about, stop and report `blocked`.
 1. Find what the task must prove. In a change, it is in the scenarios of `openspec/changes/<changeId>/specs/`. In a fix, it is
    the request you were given and the requirement in `openspec/specs/` that it brings back. If no spec says it, report
    `blocked`: it isn't a fix.
-2. Test only that, one test per scenario. Use the file and title that "Tested by:" gives, and the helpers and stand-ins
-   of the tests around it. Never start a real AI tool.
+2. Test only that, one test per scenario. In a change, use the file and title that "Tested by:" gives; in a fix, a
+   title of its own next to the requirement's other tests. Use the helpers and stand-ins of the tests around it. Never start a real AI tool.
 3. If an existing test says the opposite of the new behaviour, change it too, and say so in the summary. Nobody after
    you changes `test/`. Don't touch the rules in `test/architecture.test.js` unless the approved proposal says so.
 4. Run it alone, as `AGENTS.md` shows. It must fail because the behaviour is missing, and not because of a typo, a
@@ -33,7 +33,8 @@ If it passes without new code, or fails for another reason that you can't correc
 If the task has `test` as `none`, write no test: report `pass`, with the task's `reason` in the summary.
 
 If your test was rejected, its code may already be there. Correct the test, and check that it fails without the code
-by running it in a copy of the worktree in a temporary folder, where you take the code out. Never undo it in the worktree.
+in a copy: export the last commit with `git archive` to a temporary folder, put your test there and take the code out. Don't
+copy the worktree itself, because git commands in the copy would change the real one, and never undo the code there.
 
 ## Fixed rules
 
@@ -44,7 +45,7 @@ by running it in a copy of the worktree in a temporary folder, where you take th
 
 ## Evidence
 
-Leave it last, after the commit if you make one: a later change to the files makes it out of date.
+Leave it last: a later change to the files makes it out of date.
 
 1. Write a report in `<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-tester.json`:
 
@@ -60,7 +61,7 @@ Leave it last, after the commit if you make one: a later change to the files mak
 2. Record it:
 
    ```sh
-   node "<flow>/evidence.mjs" write --project "<worktree>" --change <changeId> --agent kittmux-tester --task <taskId> --file "<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-tester.json"
+   node "<flow>/evidence.mjs" write --project "<worktree>" --change <changeId> --agent kittmux-tester --task <taskId> --file "<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-tester.json" --overwrite-md
    ```
 
 Report what happened, not what was expected. Don't run `govern.mjs`: the orchestrator moves the change on.

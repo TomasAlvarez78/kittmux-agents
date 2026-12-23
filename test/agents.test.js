@@ -54,6 +54,7 @@ test('planner: follows the OpenSpec skills, and extend-kittmux', () => {
 
 test('dev: leaves test/ alone, and leaves nothing out of the commit', () => {
   const text = read('kittmux-dev');
+  assert.ok(text.includes('extend-kittmux/SKILL.md'));
   assert.match(text, /Never change `test\/`/);
   assert.match(text, /`git status` must be clean/);
 });

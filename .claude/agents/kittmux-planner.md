@@ -56,7 +56,7 @@ asks whether to sync, sync.
 
 ## Evidence
 
-Leave it last, after the commit if you make one: a later change to the files makes it out of date.
+Leave it last, after the commit: a later change to the files makes it out of date.
 
 1. Write a report in `<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-planner.json`:
 
@@ -70,7 +70,7 @@ Leave it last, after the commit if you make one: a later change to the files mak
 2. Record it:
 
    ```sh
-   node "<flow>/evidence.mjs" write --project "<worktree>" --change <changeId> --agent kittmux-planner --file "<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-planner.json"
+   node "<flow>/evidence.mjs" write --project "<worktree>" --change <changeId> --agent kittmux-planner --file "<worktree>/.agents/kittmux/runs/<changeId>/reports/kittmux-planner.json" --overwrite-md
    ```
 
 Report what happened, not what was expected. Don't run `govern.mjs`: the orchestrator moves the change on.
