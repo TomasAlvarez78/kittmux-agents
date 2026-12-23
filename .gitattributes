@@ -1,0 +1,2 @@
+# the engine copy is compared byte by byte with the kit's commit, on every system
+*.mjs text eol=lf

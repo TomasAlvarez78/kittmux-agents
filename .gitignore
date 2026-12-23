@@ -1,0 +1,4 @@
+# the flow's own records and evidence, if it runs on this repository
+.agents/kittmux/
+*.local.*
+node_modules/

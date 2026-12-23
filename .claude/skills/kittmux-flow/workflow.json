@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "kittmux",
+  "sdd": "none",
+  "language": "en",
+  "phases": [
+    { "id": "draft", "name": "Draft", "type": "agent", "agent": "kittmux-writer", "evidence": ["kittmux-writer"] },
+    { "id": "approve", "name": "Approve the draft", "type": "gate", "summaryOf": ["draft"] },
+    { "id": "finish", "name": "Finish", "type": "agent", "agent": "kittmux-finisher", "evidence": ["kittmux-finisher"] }
+  ],
+  "returns": { "approve": "draft" }
+}

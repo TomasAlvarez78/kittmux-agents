@@ -1,0 +1,13 @@
+{
+  "name": "kittmux-agents",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The kittmux workflow pack: its flow, agents and skill, on agent-kit's engine",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
