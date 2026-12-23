@@ -1,12 +1,53 @@
 {
   "version": 1,
   "name": "kittmux",
-  "sdd": "none",
+  "ticket": false,
+  "sdd": "openspec",
+  "tests": "first",
+  "unit": "task",
+  "auditor": "agy",
+  "checks": ["npm test"],
+  "maxRetries": 2,
+  "isolation": "worktree",
   "language": "en",
+  "targets": ["claude"],
   "phases": [
-    { "id": "draft", "name": "Draft", "type": "agent", "agent": "kittmux-writer", "evidence": ["kittmux-writer"] },
-    { "id": "approve", "name": "Approve the draft", "type": "gate", "summaryOf": ["draft"] },
-    { "id": "finish", "name": "Finish", "type": "agent", "agent": "kittmux-finisher", "evidence": ["kittmux-finisher"] }
+    { "id": "propose", "name": "Proposal", "type": "agent", "agent": "kittmux-planner", "mode": "propose",
+      "files": ["openspec/changes/{changeId}/proposal.md", "openspec/changes/{changeId}/tasks.md"] },
+    { "id": "audit-proposal", "name": "Proposal audit", "type": "agent", "agent": "{auditor}", "evidence": ["agy-proposal"],
+      "onFail": "return" },
+    { "id": "approve-proposal", "name": "Approve the proposal", "type": "gate", "summaryOf": ["propose", "audit-proposal"] },
+    { "id": "each-task", "name": "Each task", "type": "per-task", "phases": [
+      { "id": "test", "name": "Failing test", "type": "agent", "agent": "kittmux-tester", "role": "test" },
+      { "id": "code", "name": "Code", "type": "agent", "agent": "kittmux-dev", "role": "code" },
+      { "id": "checks", "name": "Checks", "type": "check", "onFail": "return" },
+      { "id": "audit", "name": "Task audit", "type": "agent", "agent": "{auditor}", "evidence": ["{auditor}"],
+        "onFail": "return" }
+    ] },
+    { "id": "approve-merge", "name": "Approve merging", "type": "gate", "freezesCode": true, "summaryOf": ["each-task"] }
   ],
-  "returns": { "approve": "draft" }
+  "lanes": {
+    "fix": { "phases": ["each-task", "approve-merge"], "description": "Brings back what a spec already says" },
+    "change": { "description": "Anything that changes what a spec says" }
+  },
+  "returns": {
+    "audit-proposal": "propose", "approve-proposal": "propose",
+    "checks": "code", "audit": "code", "approve-merge": "each-task"
+  },
+  "evidenceScopes": {
+    "default": ["src/**", "bin/**", "test/**", "scripts/**", "package.json", "package-lock.json", "README.md", "AGENTS.md", "NOTICE",
+      ".claude/skills/extend-kittmux/**"],
+    "agents": {
+      "kittmux-planner": ["openspec/changes/{changeId}/proposal.md", "openspec/changes/{changeId}/design.md",
+        "openspec/changes/{changeId}/specs/**"],
+      "agy-proposal": ["openspec/changes/{changeId}/proposal.md", "openspec/changes/{changeId}/design.md",
+        "openspec/changes/{changeId}/specs/**"],
+      "kittmux-tester": ["test/**"]
+    }
+  },
+  "freeze": { "allowed": ["openspec/**"] },
+  "close": {
+    "agent": "kittmux-planner", "mode": "archive", "exceptLanes": ["fix"],
+    "check": { "exists": ["openspec/changes/archive/*-{changeId}"], "absent": ["openspec/changes/{changeId}"] }
+  }
 }
