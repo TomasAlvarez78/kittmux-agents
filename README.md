@@ -1,49 +1,72 @@
 # kittmux-agents
 
-The `kittmux` workflow pack: a flow that takes a change through phases done by agents, with gates that a person
-decides. It was created from agent-kit's template, and runs on a copy of its engine.
+A workflow pack for kittmux: it takes a change from the proposal to the archive, following kittmux's
+own `AGENTS.md`. Agents do the work, `npm test` and a second AI check it, and a person approves at each gate. It was
+created from agent-kit's template, and runs on a copy of its engine.
+
+## The flow
+
+| Phase | Who | If it goes wrong |
+|---|---|---|
+| Proposal | `kittmux-planner` | |
+| Proposal audit | agy | back to the proposal |
+| ◆ Approve the proposal | a person | back to the proposal |
+| Each task: failing test | `kittmux-tester` | |
+| Each task: code, and one commit with both | `kittmux-dev` | |
+| Each task: `npm test` | the engine | back to the code |
+| Each task: audit | agy | back to the code |
+| ◆ Approve merging | a person | back to the tasks |
+| Archive | `kittmux-planner` | |
+
+There are two lanes. `change` runs all of it. `fix`, for what brings back something a spec already says, runs only one task
+and the last gate. After two KO in a row that went back by themselves, the next one waits for a person.
+
+The flow ends with the change archived on its branch. Merging and pushing are yours.
 
 | Where | What |
 |---|---|
 | `.claude/skills/kittmux-flow/workflow.json` | The flow: its phases, gates, lanes and returns |
 | `.claude/skills/kittmux-flow/SKILL.md` | What the orchestrator does with each phase |
+| `.claude/skills/kittmux-flow/agy-audit.mjs` | Has agy audit a proposal or a task |
 | `.claude/agents/` | The agents, one file each |
 | `.claude/skills/kittmux-flow/engine/`, `lib/` | The copy of the engine. Don't edit it |
 | `scripts/sync-engine.mjs` | Updates that copy |
 | `test/` | The pack's tests |
 
-## Install it in a repository
+## Install it in kittmux
 
-Copy the pack's `.claude/` folder into the repository. If it already has one, copy what is inside `agents/` and
-`skills/` next to what is there. Then add `.agents/kittmux/` to its `.gitignore`: that is where records and evidence go.
+You need Node 24, git, `tar`, [OpenSpec](https://github.com/Fission-AI/OpenSpec) and Antigravity's CLI (`agy`), signed in.
 
-In Claude Code, ask for a change with the `kittmux-flow` skill. The commands also work by hand, from the root of the
-repository and on a branch for the change:
+1. Copy what is inside the pack's `.claude/agents/` and `.claude/skills/` next to what kittmux has there. It doesn't have to
+   be committed: the commands run from the main folder, on the change's worktree.
+2. Add `.agents/kittmux/`, where records and evidence go, to `.git/info/exclude`: it covers the worktrees too. A line in
+   `.gitignore` does the same only once it is committed on `main`, because each change starts from there.
+
+Then open Claude Code in kittmux and ask for a change or a fix with the `kittmux-flow` skill. **It spends credits**, of
+Claude and of agy. To see where a change is:
 
 ```sh
-node .claude/skills/kittmux-flow/govern.mjs start --change first-change --lane default
-node .claude/skills/kittmux-flow/govern.mjs next --change first-change
-node .claude/skills/kittmux-flow/board.mjs --terminal --once
+node .claude/skills/kittmux-flow/board.mjs --project ../kittmux-<change> --terminal --once
 ```
+
+## What agy gets
+
+A throwaway copy made with `git archive`, always in plan mode and sandboxed: `AGENTS.md`, the OpenSpec config and specs, the
+`extend-kittmux` skill, the change's folder, the user's request, the commit and the files it changes, and the output of the
+tests. The list is kept in its evidence, with the answer. If agy gives no clear verdict, isn't there or fails, the change
+stops and a person decides.
 
 ## Change the flow
 
-Edit `workflow.json`, give each agent it names a file in `.claude/agents/`, and run `npm test`. What an author changes
-most:
+Edit `workflow.json`, give each agent it names a file in `.claude/agents/`, and run `npm test`. All fields are in agent-kit's
+`openspec/specs/workflow-format/spec.md`. Three things to know:
 
-| Field | What it does |
-|---|---|
-| `phases`, `returns` | The steps, and where a rejection goes back to |
-| `lanes` | Shorter or longer versions of the flow, for different kinds of change |
-| `ticket` | `true` when every change has a ticket, like `DEMO-1` |
-| `sdd` | `"none"` here. `"openspec"` when changes are written with OpenSpec |
-| `tests`, `unit` | Failing test first, and one round per task (only with `sdd` `"openspec"`). Both need phases for it |
-| `auditor`, `checks` | Who audits, and the commands that decide by themselves |
-| `close` | Who closes a change, and what must be there |
-| `language` | Language of the engine's messages and of what agents write: `"en"` or `"es"` |
-
-All fields are in agent-kit's `openspec/specs/workflow-format/spec.md`. No field turns off the fixed rules: only a
-person approves a gate, no push, `--force` or `reset --hard`, no commits on protected branches, and evidence is never deleted.
+- `evidenceScopes` says which files each agent's evidence depends on. When one of them changes, that evidence is out of date
+  and the next gate refuses it. That is why the dev never changes `test/`.
+- `freeze.allowed` lets the archive move the change after the last gate. Any other file that changes then shows in
+  `govern.mjs audit`.
+- No field turns off the fixed rules: only a person approves a gate, no push, `--force` or `reset --hard`, no commits on
+  protected branches, and evidence is never deleted.
 
 ## Tests
 
@@ -51,11 +74,8 @@ person approves a gate, no push, `--force` or `reset --hard`, no commits on prot
 npm test
 ```
 
-They take a made-up change through every lane, doing what `next` says, so they follow the flow when it changes. No AI
-tool runs. Two things depend on your project, and need lines of your own in `test/pack.test.js`, in `makeRepo` or `walk`:
-
-- what the commands of `check` phases need to pass, like a `package.json` for `npm test`;
-- the files that `close.check` looks for.
+They take made-up changes through both lanes, with rejections, a real worktree and the commands of `SKILL.md` as they are
+written. No AI tool runs: agy is a stand-in.
 
 ## Update the engine
 

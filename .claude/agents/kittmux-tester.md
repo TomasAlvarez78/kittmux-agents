@@ -33,8 +33,9 @@ If it passes without new code, or fails for another reason that you can't correc
 If the task has `test` as `none`, write no test: report `pass`, with the task's `reason` in the summary.
 
 If your test was rejected, its code may already be there. Correct the test, and check that it fails without the code
-in a copy: export the last commit with `git archive` to a temporary folder, put your test there and take the code out. Don't
-copy the worktree itself, because git commands in the copy would change the real one, and never undo the code there.
+in a copy: export the last commit with `git archive` to a temporary folder, run `npm ci` there, put your test in it and
+take the code out. Don't copy the worktree itself, because git commands in the copy would change the real one, and never
+undo the code there.
 
 ## Fixed rules
 
