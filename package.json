@@ -2,6 +2,7 @@
   "name": "kittmux-agents",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "The kittmux workflow pack: its flow, agents and skill, on agent-kit's engine",
   "type": "module",
   "engines": {
