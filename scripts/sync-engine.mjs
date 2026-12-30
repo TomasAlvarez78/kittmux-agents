@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Copies agent-kit's engine/ and lib/ into the pack's skill, with the kit's commit in the first line of each file.
+// Copies agent-kit's engine/ and lib/ into the pack's skill, with the kit's commit in the first line of each file, and
+// the kit's license, word for word.
 // The pack is installed into other repositories, so it can't depend on the kit's folder.
 //   node scripts/sync-engine.mjs [--kit <agent-kit folder>]
 // Without --kit it uses the AGENT_KIT variable, or ../agent-kit next to the pack.
@@ -11,6 +12,7 @@ import { parseArgs } from 'node:util';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const FOLDERS = ['engine', 'lib'];
+export const LICENSE = 'agent-kit-LICENSE.txt'; // not LICENSE: it doesn't cover the pack's own files
 export const DEST = join(ROOT, '.claude', 'skills', 'kittmux-flow');
 export const KIT = process.env.AGENT_KIT ? resolve(process.env.AGENT_KIT) : resolve(ROOT, '..', 'agent-kit');
 
@@ -32,20 +34,25 @@ export function engineAt(kit, commit) {
   return new Map(paths.map((p) => [p, copyOf(commit, p, gitIn(kit, 'show', `${commit}:./${p}`))]));
 }
 
+/** The kit's license in a commit. */
+export const licenseAt = (kit, commit) => gitIn(kit, 'show', `${commit}:./LICENSE`);
+
 function sync(kit) {
   const commit = gitIn(kit, 'rev-parse', 'HEAD').trim();
   // The copy has what the commit has, not the folder, so its header is true even with uncommitted changes
-  if (gitIn(kit, 'status', '--porcelain', '--', ...FOLDERS).trim()) {
-    console.warn(`Warning: ${kit} has uncommitted changes in ${FOLDERS.join('/ or ')}/. They are not copied.`);
+  if (gitIn(kit, 'status', '--porcelain', '--', ...FOLDERS, 'LICENSE').trim()) {
+    console.warn(`Warning: ${kit} has uncommitted changes in ${FOLDERS.join('/, ')}/ or LICENSE. They are not copied.`);
   }
   // Everything is read before the old copy goes, so a failed read leaves it as it was
   const files = engineAt(kit, commit);
+  const license = licenseAt(kit, commit);
   for (const folder of FOLDERS) rmSync(join(DEST, folder), { recursive: true, force: true });
   for (const [path, text] of files) {
     mkdirSync(dirname(join(DEST, path)), { recursive: true });
     writeFileSync(join(DEST, path), text);
   }
-  console.log(`Copied ${files.size} engine files from agent-kit ${commit.slice(0, 12)}`);
+  writeFileSync(join(DEST, LICENSE), license);
+  console.log(`Copied ${files.size} engine files and the license from agent-kit ${commit.slice(0, 12)}`);
 }
 
 // The pack's tests import this file; only running it copies. Node resolves links in import.meta.url but not in argv.

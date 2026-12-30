@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/evidence.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/evidence.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // Stamps, writes and verifies the evidence agents leave.
 //   evidence.mjs stamp  --project <repo> --agent <agent> [--change <name>]   the stamp of the agent's scope
 //   evidence.mjs write  --project <repo> --change <name> --agent <agent> --file <report.json> [--task <id>] [--overwrite-md]

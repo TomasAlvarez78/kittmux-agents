@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/messages.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/messages.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // Every text the engine shows, once per language. The es texts are the ones the engine had before it moved into the
 // kit, so a pack that speaks Spanish sees the same output. {name} is filled in from the values given; any other brace,
 // like {json,md}, is plain text.
@@ -148,6 +151,10 @@ export const TEXTS = {
   'audit.outOfLane': {
     es: 'fases fuera del carril en el historial: {phases} (cambio de carril registrado?)',
     en: 'phases outside the lane in the history: {phases} (was a lane change recorded?)',
+  },
+  'audit.notChecked': {
+    es: 'la revisión no es completa (archivos congelados y evidencias que dependen de los archivos cambiados): se cerró antes de que `close` registrara esos datos. Para revisarlo todo, correr audit en la rama {branch}',
+    en: 'this check is not complete (frozen files, and evidence that depends on changed files): the change was closed before `close` recorded that. To check everything, run audit on branch {branch}',
   },
   'audit.expired': { es: 'excepciones vencidas: {rules}', en: 'expired exceptions: {rules}' },
 

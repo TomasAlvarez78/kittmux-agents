@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d lib/tasks.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 lib/tasks.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // Reads the tasks of an OpenSpec change, so the engine can repeat per-task phases and show test exceptions at a gate.
 import { WorkflowError } from './workflow.mjs';
 
@@ -8,6 +11,12 @@ const TASK = /^\s*[-*]\s+\[([^\]]*)\]\s+(\d+(?:\.\d+)*)\s+(.*?)\s*$/;
 const EXCEPTION = /\s*\(test:\s*(after|none)\s*(?:[—:-]\s*(.*?))?\s*\)$/;
 // Anything else that looks like one is a typo, not part of the task's text.
 const LOOKS_LIKE_EXCEPTION = /\(\s*test\s*:[^)]*\)$/i;
+
+// A box that is blank or ticked, at the start of a list item. OpenSpec tracks tasks without a number too.
+const MARK = /^([ \t]*[-*][ \t]+)\[[ \t]*[xX]?[ \t]*\]/gm;
+
+/** The text of tasks.md with every box blank: it changes with the plan, not with its progress. */
+export const withoutMarks = (markdown) => markdown.replace(MARK, '$1[ ]');
 
 /**
  * Returns each task of tasks.md: { id, text, done, test, reason }. `test` is the task's own exception

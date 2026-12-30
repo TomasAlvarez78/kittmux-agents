@@ -1,4 +1,5 @@
-# the engine copy is compared byte by byte with the kit's commit, on every system
+# the copy of the engine and its license is compared byte by byte with the kit's commit, on every system
 *.mjs text eol=lf
+agent-kit-LICENSE.txt text eol=lf
 # the tests read these
 *.md text eol=lf

@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d lib/workflow.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 lib/workflow.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // Reads and checks a pack's workflow.json, so the engine never runs a flow with a mistake in it.
 // What a pack can declare is in openspec/specs/workflow-format/spec.md.
 import { posix, win32 } from 'node:path';

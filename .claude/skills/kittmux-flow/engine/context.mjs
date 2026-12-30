@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/context.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/context.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // What every command needs before it runs: the pack's flow (or the project's own), the project's profile with its
 // values filled in, the pack's hooks and the path variables.
 import { existsSync, readFileSync } from 'node:fs';

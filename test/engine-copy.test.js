@@ -1,9 +1,9 @@
-// The engine in the skill must be what agent-kit has in the commit its files name.
+// The engine and the license in the skill must be what agent-kit has in the commit that the engine's files name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { DEST, engineAt, FOLDERS, KIT } from '../scripts/sync-engine.mjs';
+import { DEST, engineAt, FOLDERS, KIT, LICENSE, licenseAt } from '../scripts/sync-engine.mjs';
 
 const skip = !existsSync(join(KIT, '.git')) && `agent-kit isn't in ${KIT}; set AGENT_KIT to its folder`;
 
@@ -28,4 +28,7 @@ test('engine copy: same as the kit', { skip }, () => {
   const removed = [...kit.keys()].filter((path) => !copied.includes(path));
   assert.ok(!added.length && !removed.length, `the copy has other files than agent-kit; added: ${added.join(', ') || 'none'}; removed: ${removed.join(', ') || 'none'}`);
   for (const path of copied) assert.ok(text(path) === kit.get(path), `${path} was changed by hand: run scripts/sync-engine.mjs`);
+
+  assert.ok(existsSync(join(DEST, LICENSE)), `${LICENSE} is missing: run scripts/sync-engine.mjs`);
+  assert.ok(text(LICENSE) === licenseAt(KIT, [...commits][0]), `${LICENSE} was changed by hand: run scripts/sync-engine.mjs`);
 });

@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/board.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/board.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // The board: where each change is in its flow, who works on it, how long each phase takes and what happened.
 // It only reads <stateDir>/ (it never writes to the records).
 //
@@ -130,6 +133,7 @@ function fmt(sec) {
   sec = Math.round(sec); const h = Math.floor(sec / 3600), mi = Math.floor((sec % 3600) / 60), s = sec % 60;
   return h ? `${h}h ${String(mi).padStart(2, '0')}m` : mi ? `${mi}m ${String(s).padStart(2, '0')}s` : `${s}s`;
 }
+const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function terminal(ctx, opts, once) {
   const { t } = ctx;
   const C = process.stdout.isTTY ? { b: '\x1b[1m', d: '\x1b[2m', g: '\x1b[32m', y: '\x1b[33m', c: '\x1b[36m', r: '\x1b[31m', x: '\x1b[0m' } : { b: '', d: '', g: '', y: '', c: '', r: '', x: '' };
@@ -149,7 +153,7 @@ function terminal(ctx, opts, once) {
         if (v.now.refused) L.push(`  ${C.r}${t('board.refusedBy')}: ${v.now.refused.join(' · ')}${C.x}`);
       }
       if (v.lastEvidence) L.push(`  ${C.d}${t('board.lastEvidence')}: ${v.lastEvidence.file} ${t('board.ago', { time: fmt((nowMs - Date.parse(v.lastEvidence.mtime)) / 1000) })}${C.x}`);
-      for (const h of (r.history || []).slice(-4).reverse()) L.push(`  ${C.d}${h.at.slice(11, 16)}  ${describe(h, S)}${C.x}`);
+      for (const h of (r.history || []).slice(-4).reverse()) L.push(`  ${C.d}${clock(h.at)}  ${describe(h, S)}${C.x}`);
       L.push('');
     }
     process.stdout.write((once ? '' : '\x1b[2J\x1b[H') + L.join('\n') + '\n');

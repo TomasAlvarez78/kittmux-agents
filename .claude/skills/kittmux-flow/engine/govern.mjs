@@ -1,4 +1,7 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/govern.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/govern.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // The state machine. Deterministic: no model decides whether a change moves on.
 // Record: <project>/<stateDir>/governance/<id>.json   ·   Flow: the pack's workflow.json, or <stateDir>/workflow.json
 //
@@ -196,16 +199,20 @@ export async function run(argv, { workflow }) {
     };
     log(r, 'phase-entered', { phase: p });
   }
-  function finishPhase(r, p) {
+  /** Adds the visit that ends now to the phase's totals, whether or not it completes the phase. */
+  function addVisit(r, p) {
     const m = r.metrics.phases[p] || {};
-    m.completedAt = now();
-    const deltaSec = m.enteredAt ? Math.max(0, Math.round((Date.parse(m.completedAt) - Date.parse(m.enteredAt)) / 1000)) : 0;
+    const deltaSec = m.enteredAt ? Math.max(0, Math.round((Date.now() - Date.parse(m.enteredAt)) / 1000)) : 0;
     const deltaIter = Math.max(0, iterationsCount(r) - (m.iterationsAtEntry || 0));
     m.totalSeconds = (m.totalSeconds || 0) + deltaSec;
     m.totalIterations = (m.totalIterations || 0) + deltaIter;
     m.minutes = Math.round(m.totalSeconds / 60);
     m.iterations = m.totalIterations;
     r.metrics.phases[p] = m;
+  }
+  function finishPhase(r, p) {
+    addVisit(r, p);
+    r.metrics.phases[p].completedAt = now();
     // the group's last phase ends its task: the group starts again at the next task, if any
     const g = groupOf(r, p);
     if (g && p === g.phases.at(-1).id) {
@@ -236,10 +243,14 @@ export async function run(argv, { workflow }) {
   }
   function requiredEvidence(r, p) {
     const d = phaseDef(r, p);
-    const list = [...(d.evidence || [])];
-    if (d.type === 'check') list.push(d.id);
-    const { changed: ifChanged = {}, profile: ifProfile = {} } = d.evidenceIf || {};
-    if (Object.keys(ifChanged).length) {
+    return [...new Set([...(d.evidence || []), ...(d.type === 'check' ? [d.id] : []), ...(r.evidenceAtClose ? r.evidenceAtClose[p] || [] : conditionalEvidence(r, p))])];
+  }
+  /** The evidence that `evidenceIf` requires with the files and the profile as they are now. */
+  function conditionalEvidence(r, p) {
+    const list = [];
+    const { changed: ifChanged = {}, profile: ifProfile = {} } = phaseDef(r, p).evidenceIf || {};
+    // closed before `close` recorded it: only the change's own branch tells which files it changed
+    if (Object.keys(ifChanged).length && !(r.status === 'closed' && branch() !== r.branch)) {
       const changed = changedFiles();
       // a change of only the project's version doesn't count
       for (const [agent, files] of Object.entries(ifChanged)) {
@@ -247,8 +258,19 @@ export async function run(argv, { workflow }) {
       }
     }
     for (const [agent, required] of Object.entries(ifProfile)) if (required === true) list.push(agent);
-    return [...new Set(list)];
+    return list;
   }
+  /**
+   * What `evidenceIf` asked of a change, to keep when it closes. After a merge its files no longer differ from the
+   * base branch, so an evidence that is there and passes counts too.
+   */
+  function evidenceToKeep(r, p) {
+    const { changed = {}, profile = {} } = phaseDef(r, p).evidenceIf || {};
+    const asked = conditionalEvidence(r, p);
+    const passes = (agent) => !checkEvidence(r, p, { requireFresh: false, checkFiles: false, agents: [agent] }).length && !earlierTasksEvidence(r, p, [agent]).length;
+    return [...new Set([...Object.keys(changed), ...Object.keys(profile)])].filter((agent) => asked.includes(agent) || passes(agent));
+  }
+  const completedPhases = (r) => Object.entries(r.metrics.phases).filter(([, m]) => m.completedAt).map(([k]) => k);
   const liveExceptions = (r) => new Set((r.exceptions || []).filter((e) => !e.until || e.until >= now().slice(0, 10)).map((e) => e.rule));
   /** A fail counts unless every one of its blockers has a live exception. */
   const failsFor = (e, exceptions) => {
@@ -257,10 +279,10 @@ export async function run(argv, { workflow }) {
     const uncovered = blockers.filter((f) => !exceptions.has(f.id));
     return !blockers.length || uncovered.length ? [uncovered] : [];
   };
-  function checkEvidence(r, p, { requireFresh = true, checkFiles = true, task } = {}) {
+  function checkEvidence(r, p, { requireFresh = true, checkFiles = true, task, agents = requiredEvidence(r, p) } = {}) {
     const problems = [];
     const exceptions = liveExceptions(r);
-    for (const agent of requiredEvidence(r, p)) {
+    for (const agent of agents) {
       const e = readEvidence(r, agent, p, task);
       if (e.missing) { problems.push(t('evidence.missing', { agent, runDir: relRunDir(r, p, task) })); continue; }
       if (e.invalid) { problems.push(t('evidence.invalidJson', { agent })); continue; }
@@ -287,13 +309,13 @@ export async function run(argv, { workflow }) {
    * The evidence of a per-task phase for the tasks done before the current one: once a later task starts, earlier
    * work is expected to change, so it is checked for presence and status only.
    */
-  function earlierTasksEvidence(r, p) {
+  function earlierTasksEvidence(r, p, agents) {
     if (!groupOf(r, p)) return [];
     // every task folder counts, whether or not its task is checked in tasks.md now
     const dir = runDir(ctx, r.changeId);
     const tasks = existsSync(dir) ? readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && d.name.startsWith('task-')).map((d) => d.name.slice(5)).filter((task) => task !== r.task).sort() : [];
-    return tasks.flatMap((task) => checkEvidence(r, p, { requireFresh: false, checkFiles: false, task }).map((problem) => t('evidence.ofTask', { task, problem })));
+    return tasks.flatMap((task) => checkEvidence(r, p, { requireFresh: false, checkFiles: false, task, agents }).map((problem) => t('evidence.ofTask', { task, problem })));
   }
   const testExceptions = (r) => tasksOf(r).filter((x) => x.reason).map((x) => ({ task: x.id, test: x.test, reason: x.reason }));
 
@@ -316,21 +338,39 @@ export async function run(argv, { workflow }) {
   }
 
   // ---------- frozen code after a freezing gate
-  function frozenViolations(r, sincePhase) {
+  /** The files changed since a freezing gate was approved, or null when it has no approval with a snapshot. */
+  function frozenChanges(r, sincePhase) {
     const gate = [...r.gates].reverse().find((g) => g.phase === sincePhase && g.decision === 'approved');
-    if (!gate?.snapshot) return [t('freeze.noApproval', { phase: sincePhase })];
+    if (!gate?.snapshot) return null;
     const allowed = wf.freeze.allowed.map((g) => ctx.expand(g, { changeId: r.changeId }));
     const versionOnly = new Set(versionFiles(ctx));
     // the snapshot's files are hashed directly: after a merge into the base branch they leave the diff, and that
     // doesn't mean they changed
     const cur = { ...snapshot(), ...Object.fromEntries(Object.keys(gate.snapshot).map((f) => [f, fileHash(f)])) };
-    const issues = [];
+    const files = [];
     for (const f of new Set([...Object.keys(gate.snapshot), ...Object.keys(cur)])) {
       if (gate.snapshot[f] === cur[f]) continue;
       if (versionOnly.has(f) ? onlyVersionChanged(f, gate) : matchesAny(allowed, f)) continue;
-      issues.push(t('freeze.changed', { file: f, phase: sincePhase }));
+      files.push(f);
     }
-    return issues;
+    return files;
+  }
+  const frozenIssue = (file, phase) => t('freeze.changed', { file, phase });
+  const frozenViolations = (r, phase, counts = () => true) =>
+    frozenChanges(r, phase)?.filter(counts).map((f) => frozenIssue(f, phase)) ?? [t('freeze.noApproval', { phase })];
+  /** The freezing gates that a person approved. */
+  const freezingGates = (r) => [...new Set(r.gates.filter((g) => g.decision === 'approved' && phaseDef(r, g.phase)?.freezesCode).map((g) => g.phase))];
+  /**
+   * Which of those changes can still be the closed change's own. On its branch, all of them. On a protected branch or
+   * the base branch, uncommitted edits: nobody works there, while commits are later work. On any other branch, none.
+   */
+  function afterClose(r) {
+    const b = branch();
+    if (b === r.branch) return () => true;
+    if (b !== wf.baseBranch && !wf.protectedBranches.includes(b)) return () => false;
+    // a rename counts as its old path deleted: the new one may be a path the freeze allows
+    const uncommitted = [git('diff', '--name-only', '--no-renames', 'HEAD'), git('ls-files', '--others', '--exclude-standard')].flatMap((x) => (x || '').split('\n'));
+    return (f) => uncommitted.includes(f);
   }
   function onlyVersionChanged(f, gate) {
     const before = gate.contents?.[f];
@@ -368,6 +408,7 @@ export async function run(argv, { workflow }) {
   const landing = (r, to) => flowOf(r).phases.find((g) => g.id === to && g.type === 'per-task')?.phases[0].id ?? to;
   /** Back to an earlier phase of the lane: the phases from there on are pending again, keeping their totals. */
   function goBack(r, to) {
+    addVisit(r, r.phase);
     const first = landing(r, to);
     const list = lanePhases(r);
     const cleared = list.slice(list.indexOf(first));
@@ -567,6 +608,7 @@ export async function run(argv, { workflow }) {
       // the first phase of the new lane that wasn't completed; with none, the new lane has ended
       const done = new Set(Object.entries(r.metrics.phases).filter(([, m]) => m.completedAt).map(([k]) => k));
       const target = lanePhases(r).find((x) => !done.has(x));
+      if (r.phase != null && target !== r.phase) addVisit(r, r.phase);
       if (target === undefined) {
         if (r.phase != null) log(r, 'lane-completed');
         r.phase = null;
@@ -625,18 +667,22 @@ export async function run(argv, { workflow }) {
         }
       }
       if (problems.length) refuse(t('close.refused'), { missing: problems });
+      // the state of the frozen files at this moment: later work changes them too. It doesn't stop the close, because
+      // the lane has ended and there is no phase to go back to
+      r.frozenAtClose = freezingGates(r).flatMap((phase) => (frozenChanges(r, phase) ?? []).map((file) => ({ phase, file })));
+      r.evidenceAtClose = Object.fromEntries(completedPhases(r).filter((p) => phaseDef(r, p)?.evidenceIf).map((p) => [p, evidenceToKeep(r, p)]));
       r.status = 'closed';
       r.closedAt = now();
       log(r, 'closed');
       save(r);
-      out({ ok: true, closed: idOf(r) });
+      out({ ok: true, closed: idOf(r), warnings: r.frozenAtClose.map((x) => frozenIssue(x.file, x.phase)) });
     }
     case 'audit': {
       const r = load(recordId());
       const issues = [];
       const list = lanePhases(r);
       const order = allPhases(wf.phases).map((x) => x.id);
-      const done = Object.entries(r.metrics.phases).filter(([, m]) => m.completedAt).map(([k]) => k);
+      const done = completedPhases(r);
       for (const p of done) {
         const d = phaseDef(r, p);
         if (!d) continue;
@@ -649,17 +695,22 @@ export async function run(argv, { workflow }) {
           }
         }
       }
-      for (const g of r.gates.filter((x) => x.decision === 'approved')) {
-        if (!g.by) issues.push(t('audit.noApprover', { phase: g.phase }));
-        if (phaseDef(r, g.phase)?.freezesCode && (r.phase === null || order.indexOf(r.phase) > order.indexOf(g.phase))) issues.push(...frozenViolations(r, g.phase));
-      }
+      for (const g of r.gates.filter((x) => x.decision === 'approved')) if (!g.by) issues.push(t('audit.noApprover', { phase: g.phase }));
+      const frozen = freezingGates(r).filter((p) => r.phase === null || order.indexOf(r.phase) > order.indexOf(p));
+      const closed = r.status === 'closed';
+      const counts = closed ? afterClose(r) : () => true;
+      for (const p of frozen) issues.push(...frozenViolations(r, p, counts));
+      issues.push(...(r.frozenAtClose ?? []).map((x) => frozenIssue(x.file, x.phase)));
+      // closed before `close` recorded its state, and this branch can't tell
+      const depends = frozen.length || done.some((p) => phaseDef(r, p)?.evidenceIf?.changed);
+      const note = closed && depends && !r.evidenceAtClose && branch() !== r.branch ? { note: t('audit.notChecked', { branch: r.branch }) } : {};
       const outside = r.history.filter((h) => h.event === 'phase-entered').map((h) => h.phase).filter((p) => !list.includes(p));
       if (outside.length) issues.push(t('audit.outOfLane', { phases: [...new Set(outside)].join(', ') }));
       const expired = r.exceptions.filter((e) => e.until && e.until < now().slice(0, 10)).map((e) => e.rule);
       if (expired.length) issues.push(t('audit.expired', { rules: expired.join(', ') }));
-      // a freezing gate approved twice (after a reject) reports each frozen file once
+      // a file changed both before and after closing is reported once
       const unique = [...new Set(issues)];
-      out({ ok: unique.length === 0, [ID]: idOf(r), lane: r.lane, status: r.status, issues: unique }, unique.length ? 1 : 0);
+      out({ ok: unique.length === 0, [ID]: idOf(r), lane: r.lane, status: r.status, issues: unique, ...note }, unique.length ? 1 : 0);
     }
     default:
       usage(t('usage'));

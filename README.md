@@ -30,6 +30,7 @@ The flow ends with the change archived on its branch. Merging and pushing are yo
 | `.claude/skills/kittmux-flow/agy-audit.mjs` | Has agy audit a proposal or a task |
 | `.claude/agents/` | The agents, one file each |
 | `.claude/skills/kittmux-flow/engine/`, `lib/` | The copy of the engine. Don't edit it |
+| `.claude/skills/kittmux-flow/agent-kit-LICENSE.txt` | agent-kit's license. Keep it |
 | `scripts/sync-engine.mjs` | Updates that copy |
 | `test/` | The pack's tests |
 
@@ -87,3 +88,10 @@ npm test
 It copies what the last commit of agent-kit has, from `../agent-kit`, from the folder in the `AGENT_KIT` variable, or
 from the one given with `--kit <folder>`. A test compares the copy with that commit; it is skipped where agent-kit isn't
 found. If it isn't in `../agent-kit`, set `AGENT_KIT`: the test doesn't know what `--kit` said.
+
+## License
+
+The copy of the engine, and the files that came with this pack, are part of agent-kit, under the
+[Apache License 2.0](.claude/skills/kittmux-flow/agent-kit-LICENSE.txt). If you share the pack, keep that file and
+the notices, and say in each of agent-kit's files that you change that you changed it. What you write is yours: choose
+its license.

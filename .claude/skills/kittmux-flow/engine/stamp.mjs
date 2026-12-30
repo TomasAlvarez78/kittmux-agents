@@ -1,10 +1,14 @@
-// agent-kit de71417a87c486e1eaa60075156522cc7306767d engine/stamp.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// agent-kit 876fbb9e4a9d30fde421ca2f12351c27d2c288c6 engine/stamp.mjs (a copy: don't edit it, run scripts/sync-engine.mjs)
+// Copyright 2026 Tomas Alvarez
+// SPDX-License-Identifier: Apache-2.0
+//
 // Stamps of evidence, by agent scope. Evidence goes stale only when the CONTENT of the files in its agent's scope
-// changes (`evidenceScopes`): commits, files outside the scope and version bumps don't make it stale.
+// changes (`evidenceScopes`): commits, files outside the scope, version bumps and ticked tasks don't make it stale.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withoutMarks } from '../lib/tasks.mjs';
 
 export const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -40,13 +44,15 @@ export function trackedFiles(ctx) {
   return [...new Set(list)].filter((f) => !isOwnFile(ctx, f) && existsSync(join(ctx.project, f))).sort();
 }
 
-export function fileHashes(ctx, files, { ignoreVersion = true } = {}) {
+export function fileHashes(ctx, files, { ignoreVersion = true, changeId } = {}) {
   const masked = new Set(ignoreVersion ? versionFiles(ctx) : []);
+  const tasksFile = `openspec/changes/${changeId}/tasks.md`;
   const out = {};
   for (const f of files) {
     let bytes;
     try { bytes = readFileSync(join(ctx.project, f)); } catch { continue; }
-    out[f] = sha(masked.has(f) ? ctx.normalizeVersion(f, bytes.toString('utf8')) : bytes);
+    if (f === tasksFile) out[f] = sha(withoutMarks(bytes.toString('utf8')));
+    else out[f] = sha(masked.has(f) ? ctx.normalizeVersion(f, bytes.toString('utf8')) : bytes);
   }
   return out;
 }
@@ -58,7 +64,7 @@ export function scopeStamp(ctx, agent, changeId) {
   const res = scope.globs.map(globRe);
   const files = trackedFiles(ctx).filter((f) => res.some((r) => r.test(f)));
   // An agent that checks the version itself must see it change
-  const hashes = fileHashes(ctx, files, { ignoreVersion: !ctx.wf.versionSensitive.includes(agent) });
+  const hashes = fileHashes(ctx, files, { ignoreVersion: !ctx.wf.versionSensitive.includes(agent), changeId });
   const scopeHash = sha(Object.entries(hashes).map(([f, h]) => `${f}\0${h}`).join('\n'));
   const status = g('status', '--porcelain', '--', '.', ...excludeOwn(ctx)) ?? '';
   return { head: g('rev-parse', 'HEAD'), branch: g('rev-parse', '--abbrev-ref', 'HEAD'), dirty: status.length > 0,
