@@ -119,7 +119,9 @@ found. If it isn't in `../agent-kit`, set `AGENT_KIT`: the test doesn't know wha
 
 ## License
 
-The copy of the engine, and the files that came with this pack, are part of agent-kit, under the
-[Apache License 2.0](.claude/skills/kittmux-flow/agent-kit-LICENSE.txt). If you share the pack, keep that file and
-the notices, and say in each of agent-kit's files that you change that you changed it. What you write is yours: choose
-its license.
+Copyright 2026 Tomas Alvarez. kittmux-agents is under the [Apache License 2.0](LICENSE): anyone can use, change and share
+it, also in commercial work, keeping the license and the notices, and marking the files they changed.
+
+It was started from [agent-kit](https://github.com/TomasAlvarez78/agent-kit)'s template, whose files were changed here, and
+has a copy of its engine. agent-kit is under the same license, and `agent-kit-LICENSE.txt` goes with that copy wherever
+the pack is installed.
