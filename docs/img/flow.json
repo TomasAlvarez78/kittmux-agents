@@ -1,0 +1,60 @@
+{
+  "template": "flow",
+  "title": "How a change of kittmux moves on",
+  "subtitle": "What agents do, what the engine and agy check, and when you decide.",
+  "tagline": "Whoever writes the code can't touch the test that judges it.",
+  "legend": [
+    { "kind": "ai", "label": "Agent" },
+    { "kind": "control", "label": "Check" },
+    { "kind": "human", "label": "Person" },
+    { "kind": "done", "label": "Close" }
+  ],
+  "actorsTitle": "Who else takes part",
+  "actors": [
+    { "title": "You", "role": "Decide", "kind": "human", "description": "Approve or reject at each gate, by name. Merging and pushing are yours." },
+    { "title": "Orchestrator", "role": "Coordinates", "kind": "orch", "description": "Your Claude Code session. It hands out the work, and asks you." },
+    { "title": "Engine", "role": "Controls", "kind": "control", "description": "A script, not an AI. It says what comes next, and refuses to skip." },
+    { "title": "agy", "role": "Audits", "kind": "control", "description": "A second AI. It only reads, from a throwaway copy." }
+  ],
+  "stages": [
+    {
+      "title": "Stage 1 · Agree on the proposal (only in the change lane)",
+      "kind": "ai",
+      "steps": [
+        { "num": 1, "title": "Proposal", "kind": "ai", "items": ["kittmux-planner writes it with OpenSpec.", "It lists the tasks, each with its test.", "It writes no code."] },
+        { "num": 2, "title": "Proposal audit", "kind": "control", "items": ["agy compares it with what you asked for.", "It answers OK, KO or INCONCLUSIVE."] },
+        { "num": 3, "title": "Approve the proposal", "kind": "human", "tag": "You decide", "items": ["Is this what you want?", "No code is written before this."] }
+      ],
+      "returnLoop": { "fromIndices": [1, 2], "toIndex": 0, "label": "If 2 or 3 says no → back to step 1" }
+    },
+    {
+      "title": "Stage 2 · Each task, one at a time (a fix has only one)",
+      "kind": "ai",
+      "steps": [
+        { "num": 4, "title": "Failing test", "kind": "ai", "description": "kittmux-tester writes the test first, and shows that it fails for the right reason.", "footnote": "It doesn't touch the code." },
+        { "num": 5, "title": "Code", "kind": "ai", "description": "kittmux-dev writes the code until every test passes, and commits both together.", "footnote": "It doesn't touch the tests." },
+        { "num": 6, "title": "Checks", "kind": "control", "description": "The engine runs npm test by itself. It doesn't take an agent's word.", "footnote": "No AI here." },
+        { "num": 7, "title": "Task audit", "kind": "control", "description": "agy reviews the commit and the output of the tests.", "footnote": "With an OK, on to the next task." }
+      ],
+      "returnLoop": { "fromIndices": [2, 3], "toIndex": 1, "label": "If 6 or 7 fails → back to step 5. After two in a row, the next one waits for you" }
+    },
+    {
+      "title": "Stage 3 · Approve and close",
+      "kind": "done",
+      "steps": [
+        { "num": 8, "title": "Approve merging", "kind": "human", "tag": "You decide", "items": ["You see the commits and what agy said.", "The code is frozen from here on."], "footnote": "If you reject it → back to the tasks.", "footnoteKind": "danger" },
+        { "num": 9, "title": "Archive and close", "kind": "done", "items": ["kittmux-planner updates the specs. A fix has nothing to archive.", "The engine closes and audits the record."] },
+        { "num": 10, "title": "Merge and push", "kind": "outside", "description": "Outside the flow: you get the commands, and run them yourself." }
+      ]
+    }
+  ],
+  "bottomCards": {
+    "title": "2 lanes",
+    "subtitle": "If no spec says what a fix should bring back, it is a change.",
+    "items": [
+      { "title": "Change", "description": "Changes what a spec says.", "meta": "2 approvals", "note": "Every step", "kind": "ai" },
+      { "title": "Fix", "description": "Brings back what a spec already says.", "meta": "1 approval", "note": "Steps 4 to 9, with one task", "kind": "human" }
+    ]
+  },
+  "footer": "kittmux-agents"
+}

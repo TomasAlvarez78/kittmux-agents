@@ -4,6 +4,34 @@ A workflow pack for kittmux: it takes a change from the proposal to the archive,
 own `AGENTS.md`. Agents do the work, `npm test` and a second AI check it, and a person approves at each gate. It was
 created from agent-kit's template, and runs on a copy of its engine.
 
+## Who does what
+
+![The flow in three stages: agree on the proposal, do each task, and approve and close. A person decides at steps 3 and 8](docs/img/flow.svg)
+
+agent-kit's engine makes the flow be followed, and has no agents. This pack has three:
+
+| Agent | What it does | What it doesn't do |
+|---|---|---|
+| `kittmux-planner` | Writes the proposal and its tasks with OpenSpec, and archives the change at the end | Write code or tests |
+| `kittmux-tester` | Writes a task's test before its code, and shows that it fails for the right reason | Touch `src/` or `bin/`, or commit |
+| `kittmux-dev` | Writes the code until `npm test` passes, and commits it with its test | Touch `test/` |
+
+The tester and the dev are separate on purpose: whoever writes the code can't change the test to make it pass.
+
+Who else takes part:
+
+- **You** approve the proposal and the merge.
+- **The orchestrator** is your Claude Code session, with the `kittmux-flow` skill. It hands out the work and asks you, but
+  doesn't do an agent's work.
+- **The engine** (`govern.mjs`) is a script, not an AI. It says what comes next, runs `npm test`, and refuses to go on
+  when something is missing.
+- **agy** audits the proposal and each task. It only reads, from a throwaway copy.
+- **`architecture-reviewer`** is kittmux's own, and optional. It reviews how the code is organised, only if you say yes.
+
+Agents don't talk to each other. Each one leaves a report in `.agents/kittmux/`, and the engine asks for it before going on.
+
+The diagram is made from `docs/img/flow.json` with [svg-flow-studio](https://github.com/TomasAlvarez78/svg-flow-studio).
+
 ## The flow
 
 | Phase | Who | If it goes wrong |
